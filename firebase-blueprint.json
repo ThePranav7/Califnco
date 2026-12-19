@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile with role and referral tracking.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "role": { "type": "string", "enum": ["customer", "dealer", "admin"] },
+        "dealerStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
+        "referralCode": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referredBy": { "type": "string", "maxLength": 32 },
+        "rewardCredits": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "phone", "role", "dealerStatus", "referralCode", "rewardCredits", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer or wholesale Dealer order synced live with Admin Panel.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "orderRole": { "type": "string", "enum": ["customer", "dealer"] },
+        "status": { "type": "string", "enum": ["placed", "confirmed", "dispatched", "delivered", "cancelled"] },
+        "paymentMethod": { "type": "string", "enum": ["razorpay_test", "cod"] },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "tax": { "type": "number" },
+        "total": { "type": "number" },
+        "deliveryAddress": { "type": "string", "maxLength": 500 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "items": { "type": "array", "description": "Compact order line items (max 25)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderId", "userId", "customerName", "customerEmail", "customerPhone",
+        "orderRole", "status", "paymentMethod", "paymentId", "subtotal",
+        "discount", "tax", "total", "deliveryAddress", "lat", "lng",
+        "itemCount", "items", "createdAt", "updatedAt"
+      ]
+    },
+    "DealerApplication": {
+      "title": "DealerApplication",
+      "description": "Wholesale dealer onboarding request awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantEmail": { "type": "string", "maxLength": 200 },
+        "businessName": { "type": "string", "maxLength": 160 },
+        "gstNumber": { "type": "string", "maxLength": 32 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "city": { "type": "string", "maxLength": 100 },
+        "expectedMonthlyUnits": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "appId", "userId", "applicantEmail", "businessName", "gstNumber",
+        "phone", "city", "expectedMonthlyUnits", "status", "adminNote",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ServiceTicket": {
+      "title": "ServiceTicket",
+      "description": "Installation, AMC, filter change, or repair request.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "serviceType": { "type": "string", "enum": ["installation", "amc", "filter_change", "repair"] },
+        "productName": { "type": "string", "maxLength": 160 },
+        "preferredDate": { "type": "string", "maxLength": 32 },
+        "timeSlot": { "type": "string", "maxLength": 48 },
+        "address": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "assigned", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ticketId", "userId", "customerName", "customerPhone", "serviceType",
+        "productName", "preferredDate", "timeSlot", "address", "notes",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Push (FCM), Email (EmailJS), and SMS (TextBee) dispatch alert.",
+      "type": "object",
+      "properties": {
+        "notifId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["push", "email", "sms"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 500 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notifId", "userId", "channel", "title", "body", "orderId", "read", "createdAt", "updatedAt"]
+    },
+    "AutomationPost": {
+      "title": "AutomationPost",
+      "description": "Daily AI-generated Instagram & WhatsApp Status post record.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 64 },
+        "productName": { "type": "string", "maxLength": 160 },
+        "caption": { "type": "string", "maxLength": 2000 },
+        "hashtags": { "type": "string", "maxLength": 600 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "channels": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "published"] },
+        "scheduledFor": { "type": "string", "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "postId", "createdBy", "productId", "productName", "caption",
+        "hashtags", "imageUrl", "channels", "status", "scheduledFor",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin UID registry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles with PII isolation."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer and Dealer orders synced live to Admin Panel."
+    },
+    "/dealerApplications/{appId}": {
+      "schema": { "$ref": "#/entities/DealerApplication" },
+      "description": "Dealer onboarding applications reviewed by Admin."
+    },
+    "/serviceTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/ServiceTicket" },
+      "description": "Service desk tickets for installation, AMC, and repair."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Real-time notification feed across Push, Email, and SMS."
+    },
+    "/automationPosts/{postId}": {
+      "schema": { "$ref": "#/entities/AutomationPost" },
+      "description": "Scheduled AI Instagram & WhatsApp Status post archive."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin UID registry."
+    }
+  }
+}

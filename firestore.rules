@@ -1,0 +1,381 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'pranavbondre07@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isApprovedDealer() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.dealerStatus == 'approved';
+    }
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isValidNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'email', 'displayName', 'phone', 'role', 'dealerStatus', 'referralCode', 'rewardCredits', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'role', 'dealerStatus', 'referralCode', 'referredBy', 'rewardCredits', 'createdAt', 'updatedAt'])
+        && isValidId(d.uid)
+        && isValidString(d.email, 3, 200)
+        && isValidString(d.displayName, 1, 120)
+        && isValidString(d.phone, 0, 24)
+        && d.role in ['customer', 'dealer', 'admin']
+        && d.dealerStatus in ['none', 'pending', 'approved', 'rejected']
+        && isValidString(d.referralCode, 3, 32)
+        && d.referralCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && (!('referredBy' in d) || isValidString(d.referredBy, 0, 32))
+        && isValidNumber(d.rewardCredits, 0, 100000)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidOrder(d) {
+      return d.keys().hasAll([
+          'orderId', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'orderRole', 'status', 'paymentMethod', 'paymentId', 'subtotal',
+          'discount', 'tax', 'total', 'deliveryAddress', 'lat', 'lng',
+          'itemCount', 'items', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'orderId', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'orderRole', 'status', 'paymentMethod', 'paymentId', 'subtotal',
+          'discount', 'tax', 'total', 'deliveryAddress', 'lat', 'lng',
+          'itemCount', 'items', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.orderId)
+        && isValidId(d.userId)
+        && isValidString(d.customerName, 1, 120)
+        && isValidString(d.customerEmail, 3, 200)
+        && isValidString(d.customerPhone, 5, 24)
+        && d.orderRole in ['customer', 'dealer']
+        && d.status in ['placed', 'confirmed', 'dispatched', 'delivered', 'cancelled']
+        && d.paymentMethod in ['razorpay_test', 'cod']
+        && isValidString(d.paymentId, 1, 128)
+        && isValidNumber(d.subtotal, 0, 10000000)
+        && isValidNumber(d.discount, 0, 5000000)
+        && isValidNumber(d.tax, 0, 5000000)
+        && isValidNumber(d.total, 0, 15000000)
+        && isValidString(d.deliveryAddress, 3, 500)
+        && isValidNumber(d.lat, -90, 90)
+        && isValidNumber(d.lng, -180, 180)
+        && isValidNumber(d.itemCount, 1, 10000)
+        && d.items is list
+        && d.items.size() >= 1
+        && d.items.size() <= 25
+        && d.items[0] is map
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidDealerApp(d) {
+      return d.keys().hasAll([
+          'appId', 'userId', 'applicantEmail', 'businessName', 'gstNumber',
+          'phone', 'city', 'expectedMonthlyUnits', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'appId', 'userId', 'applicantEmail', 'businessName', 'gstNumber',
+          'phone', 'city', 'expectedMonthlyUnits', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.appId)
+        && isValidId(d.userId)
+        && isValidString(d.applicantEmail, 3, 200)
+        && isValidString(d.businessName, 2, 160)
+        && isValidString(d.gstNumber, 5, 32)
+        && isValidString(d.phone, 5, 24)
+        && isValidString(d.city, 2, 100)
+        && isValidNumber(d.expectedMonthlyUnits, 1, 50000)
+        && d.status in ['pending', 'approved', 'rejected']
+        && isValidString(d.adminNote, 0, 300)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceTicket(d) {
+      return d.keys().hasAll([
+          'ticketId', 'userId', 'customerName', 'customerPhone', 'serviceType',
+          'productName', 'preferredDate', 'timeSlot', 'address', 'notes',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'ticketId', 'userId', 'customerName', 'customerPhone', 'serviceType',
+          'productName', 'preferredDate', 'timeSlot', 'address', 'notes',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.ticketId)
+        && isValidId(d.userId)
+        && isValidString(d.customerName, 1, 120)
+        && isValidString(d.customerPhone, 5, 24)
+        && d.serviceType in ['installation', 'amc', 'filter_change', 'repair']
+        && isValidString(d.productName, 1, 160)
+        && isValidString(d.preferredDate, 4, 32)
+        && isValidString(d.timeSlot, 2, 48)
+        && isValidString(d.address, 3, 400)
+        && isValidString(d.notes, 0, 500)
+        && d.status in ['open', 'assigned', 'completed', 'cancelled']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidNotification(d) {
+      return d.keys().hasAll(['notifId', 'userId', 'channel', 'title', 'body', 'orderId', 'read', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['notifId', 'userId', 'channel', 'title', 'body', 'orderId', 'read', 'createdAt', 'updatedAt'])
+        && isValidId(d.notifId)
+        && isValidId(d.userId)
+        && d.channel in ['push', 'email', 'sms']
+        && isValidString(d.title, 1, 140)
+        && isValidString(d.body, 1, 500)
+        && isValidString(d.orderId, 0, 128)
+        && d.read is bool
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAutomationPost(d) {
+      return d.keys().hasAll([
+          'postId', 'createdBy', 'productId', 'productName', 'caption',
+          'hashtags', 'imageUrl', 'channels', 'status', 'scheduledFor',
+          'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'postId', 'createdBy', 'productId', 'productName', 'caption',
+          'hashtags', 'imageUrl', 'channels', 'status', 'scheduledFor',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.postId)
+        && isValidId(d.createdBy)
+        && isValidString(d.productId, 1, 64)
+        && isValidString(d.productName, 1, 160)
+        && isValidString(d.caption, 1, 2000)
+        && isValidString(d.hashtags, 1, 600)
+        && isValidString(d.imageUrl, 1, 500)
+        && isValidString(d.channels, 1, 80)
+        && d.status in ['draft', 'scheduled', 'published']
+        && isValidString(d.scheduledFor, 4, 48)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    // Collection: admins (read-only registry)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Collection: users (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'customer'
+        && incoming().dealerStatus == 'none'
+        && incoming().rewardCredits == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().dealerStatus == existing().dealerStatus
+            && incoming().rewardCredits == existing().rewardCredits
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'referredBy', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Collection: orders (Live sync between Customer/Dealer and Admin)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderId == orderId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'placed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().orderRole == 'customer' ||
+          (incoming().orderRole == 'dealer' && (isAdmin() || isApprovedDealer()))
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status == 'placed'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Collection: dealerApplications
+    match /dealerApplications/{appId} {
+      allow get: if isValidId(appId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(appId)
+        && isValidDealerApp(incoming())
+        && incoming().appId == appId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(appId)
+        && isAdmin()
+        && isValidDealerApp(incoming())
+        && incoming().appId == existing().appId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Collection: serviceTickets
+    match /serviceTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(ticketId)
+        && isValidServiceTicket(incoming())
+        && incoming().ticketId == ticketId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(ticketId)
+        && isValidServiceTicket(incoming())
+        && incoming().ticketId == existing().ticketId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status == 'open'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Collection: notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().notifId == notifId
+        && (incoming().userId == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().notifId == existing().notifId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Collection: automationPosts
+    match /automationPosts/{postId} {
+      allow get: if isValidId(postId) && isSignedIn() && (existing().createdBy == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.createdBy == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(postId)
+        && isValidAutomationPost(incoming())
+        && incoming().postId == postId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(postId)
+        && isValidAutomationPost(incoming())
+        && incoming().postId == existing().postId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().createdBy == request.auth.uid
+            && existing().status != 'published'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'caption', 'hashtags', 'scheduledFor', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Califnco Pure — Water Purifier Commerce & Admin",
+  "description": "Multi-role water purification e-commerce platform with 56-item catalog, OpenStreetMap delivery picker, Razorpay test checkout, Dealer wholesale portal, real-time Firebase Admin console, and Gemini AI Instagram/WhatsApp automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
